@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFB 27 Dynasty Tracker</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 20px auto; padding: 0 12px; }
+  input, button { padding: 8px; margin: 4px 0; width: 100%; box-sizing: border-box; }
+  table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+  td, th { border-bottom: 1px solid #ccc; padding: 6px; text-align: left; }
+  section { margin-bottom: 32px; }
+</style>
+</head>
+<body>
+<h1>Dynasty Tracker</h1>
+
+<section>
+  <h2>Upload a game</h2>
+  <input id="season" placeholder="Season, like 2026">
+  <input id="week" placeholder="Week, like 5">
+  <input id="opp" placeholder="Opponent">
+  <input id="files" type="file" accept="image/*" multiple>
+  <button onclick="upload()">Upload and read</button>
+  <div id="status"></div>
+</section>
+
+<section>
+  <h2>Season totals</h2>
+  <input id="seasonView" placeholder="Season, like 2026">
+  <button onclick="loadSeason()">Show season</button>
+  <table id="seasonTable"></table>
+</section>
+
+<section>
+  <h2>All-time player rankings</h2>
+  <button onclick="loadRankings()">Refresh rankings</button>
+  <table id="rankTable"></table>
+</section>
+
+<section>
+  <h2>Point weights</h2>
+  <button onclick="loadWeights()">Load weights</button>
+  <div id="weights"></div>
+  <button onclick="saveWeights()">Save weights</button>
+</section>
+
+<script>
+async function upload() {
+  const fd = new FormData();
+  fd.append("season", season.value);
+  fd.append("week", week.value);
+  fd.append("opponent", opp.value);
+  for (const f of files.files) fd.append("files", f);
+  status.textContent = "Reading screenshots...";
+  const r = await fetch("/upload", { method: "POST", body: fd });
+  status.textContent = r.ok ? "Saved!" : "Something went wrong.";
+}
+async function loadSeason() {
+  const r = await (await fetch("/season/" + seasonView.value)).json();
+  seasonTable.innerHTML = "<tr><th>Player</th><th>Stat</th><th>Total</th></tr>" +
+    r.map(x => `<tr><td>${x.player}</td><td>${x.stat}</td><td>${x.total}</td></tr>`).join("");
+}
+async function loadRankings() {
+  const r = await (await fetch("/rankings")).json();
+  rankTable.innerHTML = "<tr><th>#</th><th>Player</th><th>Score</th></tr>" +
+    r.map((x, i) => `<tr><td>${i + 1}</td><td>${x.player}</td><td>${x.score}</td></tr>`).join("");
+}
+async function loadWeights() {
+  const w = await (await fetch("/weights")).json();
+  weights.innerHTML = Object.entries(w).map(([k, v]) =>
+    `<label>${k}<input data-k="${k}" value="${v}"></label>`).join("");
+}
+async function saveWeights() {
+  const w = {};
+  document.querySelectorAll("#weights input").forEach(i => w[i.dataset.k] = i.value);
+  await fetch("/weights", { method: "POST",
+    headers: { "Content-Type": "application/json" }, body: JSON.stringify(w) });
+  loadRankings();
+}
+</script>
+</body>
+</html>
